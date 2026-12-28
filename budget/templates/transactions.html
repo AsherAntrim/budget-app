@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Transactions{% endblock %}
+{% block content %}
+<h1>Transactions</h1>
+<form method="get" class="filters">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search place, note or amount" aria-label="Search">
+  <div class="filter-row">
+    <select name="category" aria-label="Category">
+      <option value="">All categories</option>
+      {% for c in categories %}<option value="{{ c.id }}" {% if cat == c.id|string %}selected{% endif %}>{{ c.name }}{% if c.archived %} (archived){% endif %}</option>{% endfor %}
+    </select>
+    <input type="month" name="month" value="{{ month }}" aria-label="Month">
+    <select name="flag" aria-label="Filter">
+      {% for key, label in flags.items() %}<option value="{{ key }}" {% if flag == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <details {% if date_from or date_to %}open{% endif %}>
+    <summary>Date range</summary>
+    <div class="filter-row">
+      <label>From <input type="date" name="from" value="{{ date_from }}"></label>
+      <label>To <input type="date" name="to" value="{{ date_to }}"></label>
+    </div>
+  </details>
+  {% if filters.batch %}<input type="hidden" name="batch" value="{{ filters.batch }}">{% endif %}
+  <div class="filter-row">
+    <button class="btn primary">Filter</button>
+    <a class="btn" href="{{ url_for('main.transactions') }}">Clear</a>
+  </div>
+</form>
+
+<p class="summary">{{ count }} transaction{{ '' if count == 1 else 's' }} · {{ total|money }}
+  {% if counted != total %}<span class="muted">({{ counted|money }} counted; the rest is reimbursable)</span>{% endif %}</p>
+
+<ul class="tx-list">
+  {% for r in rows %}
+  <li>
+    <a href="{{ url_for('main.tx_edit', tid=r.id, next=request.full_path) }}">
+      <div class="tx-main">
+        <span class="tx-place">{{ r.place or r.raw_description or r.category_name }}</span>
+        <span class="tx-amt {% if r.amount_cents < 0 %}refund{% endif %}">{{ r.amount_cents|money }}</span>
+      </div>
+      <div class="tx-sub">
+        <span>{{ r.date|shortdate }} · {{ r.category_name }}</span>
+        <span>
+          {% if r.reimbursable %}<span class="tag {% if r.reimbursed_on %}tag-ok{% else %}tag-warn{% endif %}">{% if r.reimbursed_on %}Repaid{% else %}Owed{% endif %}</span>{% endif %}
+          {% if r.amount_cents < 0 %}<span class="tag">Refund</span>{% endif %}
+          {% if r.pending %}<span class="tag">Pending</span>{% endif %}
+          {% if r.needs_review %}<span class="tag tag-warn">Check</span>{% endif %}
+          {% if r.source == 'import' %}<span class="tag">{{ 'Bank' if r.external_id else 'Imported' }}</span>{% endif %}
+        </span>
+      </div>
+      {% if r.note %}<div class="tx-note">{{ r.note }}</div>{% endif %}
+    </a>
+  </li>
+  {% else %}
+  <li class="empty">No transactions match.</li>
+  {% endfor %}
+</ul>
+<div class="pager">
+  {% if page > 1 %}<a class="btn" href="{{ url_for('main.transactions', page=page-1, **filters) }}">Newer</a>{% endif %}
+  {% if has_more %}<a class="btn" href="{{ url_for('main.transactions', page=page+1, **filters) }}">Older</a>{% endif %}
+</div>
+<p class="small"><a href="{{ url_for('main.export_transactions', **export_args) }}">Export {% if export_args %}this date range{% else %}all transactions{% endif %} as CSV</a></p>
+{% endblock %}

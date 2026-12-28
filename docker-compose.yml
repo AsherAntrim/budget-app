@@ -1,0 +1,61 @@
+name: budget
+
+x-app: &app
+  image: budget-app:local
+  restart: unless-stopped
+  environment:
+    TZ: America/New_York
+    BUDGET_TZ: America/New_York
+    BUDGET_DB: /data/budget.sqlite3
+    BUDGET_BACKUP_DIR: /backups
+    BUDGET_BACKUP_TIME: "03:15"
+  volumes:
+    - ./data:/data
+    - ./backups:/backups
+  networks: [budget]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+services:
+  app:
+    <<: *app
+    build:
+      context: .
+      target: app
+    # No published ports: the app is only reachable through Caddy.
+
+  backup:
+    <<: *app
+    command: ["python", "-m", "budget.backup", "daemon"]
+    healthcheck:
+      disable: true
+    depends_on: [app]
+
+  sync:
+    <<: *app
+    # Pulls new purchases from SimpleFIN about every 6 hours once you connect it in Settings.
+    # Outbound only; nothing here listens on the network.
+    command: ["python", "-m", "budget.simplefin", "daemon"]
+    healthcheck:
+      disable: true
+    depends_on: [app]
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "8443:8443"
+    environment:
+      BUDGET_SITE_ADDRESSES: ${BUDGET_SITE_ADDRESSES:?set BUDGET_SITE_ADDRESSES in .env}
+      BUDGET_ALLOWED_NETS: ${BUDGET_ALLOWED_NETS:?set BUDGET_ALLOWED_NETS in .env}
+      BUDGET_DEFAULT_SNI: ${BUDGET_DEFAULT_SNI:?set BUDGET_DEFAULT_SNI in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy-data:/data
+      - ./caddy-config:/config
+    networks: [budget]
+    depends_on: [app]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  budget: {}

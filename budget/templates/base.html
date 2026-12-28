@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-theme="{{ theme }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Budget">
+  <title>{% block title %}Budget{% endblock %} · Budget</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% if user %}
+  {% set ep = request.endpoint or '' %}
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('main.dashboard') }}">Budget</a>
+    <nav class="topnav" aria-label="Main">
+      <a href="{{ url_for('main.dashboard') }}" {% if ep == 'main.dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+      <a href="{{ url_for('main.add') }}" {% if ep == 'main.add' %}aria-current="page"{% endif %}>Quick add</a>
+      <a href="{{ url_for('main.transactions') }}" {% if ep.startswith('main.tx') or ep == 'main.transactions' %}aria-current="page"{% endif %}>Transactions</a>
+      <a href="{{ url_for('main.import_upload') }}" {% if ep.startswith('main.import') %}aria-current="page"{% endif %}>Import</a>
+      <a href="{{ url_for('main.goals') }}" {% if ep == 'main.goals' %}aria-current="page"{% endif %}>Goals</a>
+      <a href="{{ url_for('main.subscriptions') }}" {% if ep == 'main.subscriptions' %}aria-current="page"{% endif %}>Subscriptions</a>
+      <a href="{{ url_for('main.review') }}" {% if ep == 'main.review' %}aria-current="page"{% endif %}>Review</a>
+      <a href="{{ url_for('main.settings') }}" {% if ep.startswith('main.settings') or ep == 'main.period_edit' %}aria-current="page"{% endif %}>Settings</a>
+    </nav>
+  </header>
+{% endif %}
+<main class="wrap">
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in msgs %}<div class="flash flash-{{ cat }}" role="status">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+{% if user %}
+  <nav class="tabbar" aria-label="Main">
+    <a href="{{ url_for('main.dashboard') }}" {% if ep == 'main.dashboard' %}aria-current="page"{% endif %}><span class="ti">⌂</span>Home</a>
+    <a href="{{ url_for('main.transactions') }}" {% if ep.startswith('main.tx') or ep == 'main.transactions' %}aria-current="page"{% endif %}><span class="ti">≡</span>Activity</a>
+    <a class="tab-add" href="{{ url_for('main.add') }}" {% if ep == 'main.add' %}aria-current="page"{% endif %}><span class="ti">＋</span>Add</a>
+    <a href="{{ url_for('main.goals') }}" {% if ep == 'main.goals' %}aria-current="page"{% endif %}><span class="ti">◎</span>Goals</a>
+    <a href="{{ url_for('main.more') }}" {% if ep in ('main.more','main.review','main.settings','main.period_edit') or ep.startswith('main.import') %}aria-current="page"{% endif %}><span class="ti">⋯</span>More</a>
+  </nav>
+{% endif %}
+</body>
+</html>

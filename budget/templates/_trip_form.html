@@ -1,0 +1,22 @@
+<form method="post" action="{{ url_for('main.trip_update', tid=trip.id if trip else 0) }}" class="stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Name <input name="name" value="{{ trip.name if trip else '' }}" maxlength="60" required></label>
+  <div class="two">
+    <label>First day <input type="date" name="start" value="{{ trip.start_date if trip else '' }}" required></label>
+    <label>Last day <input type="date" name="end" value="{{ trip.end_date if trip else '' }}" required></label>
+  </div>
+  <div class="two">
+    <label>Spending category
+      <select name="spending"><option value="">None</option>
+        {% for c in categories if not c.archived %}<option value="{{ c.id }}" {% if trip and trip.spending_category_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+    </label>
+    <label>Lodging category
+      <select name="lodging"><option value="">None</option>
+        {% for c in categories if not c.archived %}<option value="{{ c.id }}" {% if trip and trip.lodging_category_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+    </label>
+  </div>
+  <div class="filter-row">
+    <button class="btn">Save trip</button>
+    {% if trip %}<button class="btn danger" name="delete" value="1" formnovalidate>Remove trip</button>{% endif %}
+  </div>
+</form>

@@ -1,0 +1,9 @@
+{
+  "name": "Budget",
+  "short_name": "Budget",
+  "start_url": "/add",
+  "display": "standalone",
+  "background_color": "#0f1216",
+  "theme_color": "#2f6fed",
+  "icons": [{ "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body_class %}page-login{% endblock %}
+{% block content %}
+<div class="login-box">
+  <h1>Budget</h1>
+  {% if not has_user %}
+    <div class="note">
+      <p><strong>No account yet.</strong> Create one on the server:</p>
+      <pre>docker compose exec app python -m budget.manage create-user YOURNAME</pre>
+    </div>
+  {% endif %}
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Username
+      <input name="username" autocomplete="username" autocapitalize="none" autocorrect="off" required autofocus>
+    </label>
+    <label>Password
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <label class="check"><input type="checkbox" name="remember" checked> Keep me signed in for 30 days</label>
+    <button class="btn primary big">Sign in</button>
+  </form>
+</div>
+{% endblock %}

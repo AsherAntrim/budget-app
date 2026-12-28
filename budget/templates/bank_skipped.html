@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Skipped bank items{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('main.settings') }}#bank">‹ Settings</a></p>
+<h1>Skipped &amp; matched</h1>
+<p class="small muted">Card payments, paychecks, deposits and transfers between your own accounts aren't spending, so they
+  aren't added. "Already entered" items matched something you added by hand or imported. If anything here really
+  was spending, tap <strong>Add as spending</strong>.</p>
+<ul class="tx-list">
+  {% for r in rows %}
+  <li><div class="card">
+    <div class="tx-main"><span class="tx-place">{{ r.description or '—' }}</span>
+      <span class="tx-amt">{{ r.amount_cents|money if r.amount_cents is not none else '—' }}</span></div>
+    <div class="tx-sub"><span>{{ r.date|shortdate if r.date else '' }} · {{ r.org_name }} {{ r.account_name }}</span>
+      <span class="tag {% if r.status == 'matched' %}tag-ok{% endif %}">{{ 'Already entered' if r.status == 'matched' else r.reason }}</span></div>
+    {% if r.status == 'matched' and r.tx_id %}
+      <p class="small"><a href="{{ url_for('main.tx_edit', tid=r.tx_id, next=url_for('main.bank_skipped')) }}">See the matching entry</a></p>
+    {% elif r.status == 'skipped' and r.amount_cents %}
+      <form method="post" action="{{ url_for('main.bank_skipped_add') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="external_id" value="{{ r.external_id }}">
+        <button class="btn small-btn">Add as spending</button>
+      </form>
+    {% endif %}
+  </div></li>
+  {% else %}
+  <li class="empty">Nothing skipped yet.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

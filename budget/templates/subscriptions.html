@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Subscriptions{% endblock %}
+{% block content %}
+<h1>Subscriptions</h1>
+<div class="cards compact">
+  <div class="card {% if budget and total > budget %}status-over{% endif %}">
+    <div class="card-label">About per month</div>
+    <div class="big">{{ total|money0 }}</div>
+    {% if budget %}<p class="small">Budget {{ budget|money0 }}{% if total > budget %} · {{ (total - budget)|money0 }} over{% endif %}</p>{% endif %}
+  </div>
+  <div class="card"><div class="card-label">Subscriptions found</div><div class="big">{{ subs_items|length }}</div></div>
+</div>
+<p class="small muted">Found from your charges: anything you file under Subscriptions, plus charges that repeat on a
+  steady schedule. "Monthly" costs are estimates from how often and how much each one charges.</p>
+
+{% macro sub_row(x) %}
+<li><div class="card {% if x.charged_after_cancel or x.increase_from %}status-over{% endif %}">
+  <div class="tx-main"><span class="tx-place">{{ x.name }}</span><span class="tx-amt">{{ x.monthly|money }}/mo</span></div>
+  <div class="tx-sub">
+    <span>{{ x.typical|money }} {{ x.cadence }}{% if x.kind == 'varies' %} (varies){% endif %} · {{ x.count }} charge{{ '' if x.count == 1 else 's' }} · last {{ x.last_date|shortdate }}</span>
+    <span>{% if x.next_due and not x.cancelled_since %}<span class="tag {% if x.overdue %}tag-warn{% endif %}">next ~{{ x.next_due|shortdate }}</span>{% endif %}</span>
+  </div>
+  {% if x.increase_from %}<p class="flag flag-over">Went up from {{ x.increase_from|money }} to {{ x.last_amount|money }}</p>{% endif %}
+  {% if x.charged_after_cancel %}<p class="flag flag-over">Charged {{ x.last_amount|money }} on {{ x.last_date|shortdate }} after you cancelled it</p>
+  {% elif x.cancelled_since %}<p class="flag">Cancelled {{ x.cancelled_since|shortdate }}: you'll get an alert if it charges again</p>{% endif %}
+  {% if x.overdue and not x.cancelled_since %}<p class="tiny muted">Hasn't charged when expected; maybe already cancelled?</p>{% endif %}
+  <form method="post" action="{{ url_for('main.subscription_flag') }}" class="filter-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="key" value="{{ x.key }}">
+    {% if x.cancelled_since %}<button class="btn tiny-btn" name="status" value="">Not cancelled</button>
+    {% else %}<button class="btn tiny-btn" name="status" value="cancelled">I cancelled this</button>{% endif %}
+    <button class="btn tiny-btn" name="status" value="ignore">Not a subscription</button>
+    <span class="tiny muted">{{ x.category }}</span>
+  </form>
+</div></li>
+{% endmacro %}
+
+<ul class="tx-list">{% for x in subs_items %}{{ sub_row(x) }}{% else %}<li class="empty">None found yet.</li>{% endfor %}</ul>
+
+{% if other %}
+<h2>Other recurring charges</h2>
+<p class="small muted">Charges on a steady schedule in other categories (bills, loans and so on). Not counted above.</p>
+<ul class="tx-list">{% for x in other %}{{ sub_row(x) }}{% endfor %}</ul>
+{% endif %}
+{% endblock %}

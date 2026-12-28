@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Quick add{% endblock %}
+{% block content %}
+{% if added %}
+  <form method="post" action="{{ url_for('main.tx_delete', tid=added.id) }}" class="undo">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ url_for('main.add') }}">
+    <button class="btn">Undo last</button>
+  </form>
+{% endif %}
+{% for e in errors %}<div class="flash flash-error" role="alert">{{ e }}</div>{% endfor %}
+
+<form method="post" class="quick" autocomplete="off" id="quick-add">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="amount-field">
+    <span aria-hidden="true">$</span>
+    <input name="amount" inputmode="decimal" enterkeyhint="done" placeholder="0.00" required autofocus
+           aria-label="Amount" value="{{ form.get('amount', '') }}">
+  </label>
+
+  <fieldset class="chips">
+    <legend>Category</legend>
+    {% for c in primary %}
+      <label class="chip"><input type="radio" name="category" value="{{ c.id }}" {% if selected == c.id|string %}checked{% endif %} required><span>{{ c.name }}</span></label>
+    {% endfor %}
+    {% if more %}
+      <details class="more-cats" {% if selected and selected in (more|map(attribute='id')|map('string')|list) %}open{% endif %}>
+        <summary>More categories</summary>
+        {% for c in more %}
+          <label class="chip"><input type="radio" name="category" value="{{ c.id }}" {% if selected == c.id|string %}checked{% endif %}><span>{{ c.name }}</span></label>
+        {% endfor %}
+      </details>
+    {% endif %}
+  </fieldset>
+
+  <label>Place
+    <input name="place" list="places" maxlength="80" autocapitalize="words" placeholder="Optional" value="{{ form.get('place', '') }}" data-suggest="{{ url_for('main.api_suggest') }}">
+  </label>
+  <datalist id="places">{% for p in places %}<option value="{{ p }}">{% endfor %}</datalist>
+
+  <div class="two">
+    <label>Date <input type="date" name="date" value="{{ form.get('date') or today.isoformat() }}" required></label>
+    <label class="check toggle"><input type="checkbox" name="reimbursable" {% if form.get('reimbursable') %}checked{% endif %}> Reimbursable</label>
+  </div>
+  <label>Note <input name="note" maxlength="500" placeholder="Optional" value="{{ form.get('note', '') }}"></label>
+
+  <button class="btn primary big sticky-save">Save</button>
+</form>
+{% endblock %}

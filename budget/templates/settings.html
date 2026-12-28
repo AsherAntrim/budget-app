@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<nav class="jump small">
+  <a href="#notify">Notifications</a> · <a href="#bank">Bank sync</a> · <a href="#periods">Limits</a> · <a href="#categories">Categories</a> · <a href="#paydays">Paydays</a> ·
+  <a href="#drinks">Weekly tracker</a> · <a href="#trips">Trips</a> · <a href="#appearance">Appearance</a> ·
+  <a href="#account">Account</a> · <a href="#backups">Backups</a>
+</nav>
+
+<section class="card" id="notify">
+  <h2>Morning summary (Pushover)</h2>
+  <p class="small">Every morning the app checks your budget and sends one notification: how the month is pacing, where
+    you have room, what to slow down on, and anything that needs attention (bank sync problems, purchases to check,
+    money owed back, subscriptions coming up or going up). <a href="{{ url_for('main.summary_preview') }}">See today's</a>.</p>
+  {% if digest_last_error %}<p class="flash flash-error">Last send failed: {{ digest_last_error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('main.notify_settings') }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if notify_ready %}
+      <p class="small">Pushover is connected{% if digest_last_sent %} · last sent {{ digest_last_sent|shortdate }}{% endif %}. Keys are stored privately and never shown.</p>
+    {% else %}
+      <p class="small muted">At <strong>pushover.net</strong>: copy <em>Your User Key</em> from the main page, then
+        <em>Create an Application/API Token</em> (name it "Budget") and copy its token.</p>
+      <div class="two">
+        <label>Application token <input name="token" autocomplete="off" spellcheck="false" type="password"></label>
+        <label>User key <input name="user" autocomplete="off" spellcheck="false" type="password"></label>
+      </div>
+    {% endif %}
+    <div class="two">
+      <label>Send at (Eastern time) <input type="time" name="time" value="{{ digest_time }}"></label>
+      <label class="check"><input type="checkbox" name="enabled" {% if digest_enabled %}checked{% endif %}> Send every morning</label>
+    </div>
+    <div class="filter-row">
+      <button class="btn primary" name="action" value="save">Save</button>
+      {% if notify_ready %}<button class="btn" name="action" value="test">Send today's summary now</button>
+      <button class="btn danger" name="action" value="remove" formnovalidate>Remove keys</button>{% endif %}
+    </div>
+  </form>
+</section>
+
+<section class="card" id="bank">
+  <h2>Bank sync (SimpleFIN)</h2>
+  {% if bank.connected %}
+    {% if bank.last_error %}<p class="flash flash-error">{{ bank.last_error }}</p>{% endif %}
+    <p class="small">
+      {% if bank.last_success %}Last synced <strong>{{ bank.last_success[:16].replace('T', ' ') }}</strong>{% if bank.result %}:
+        {{ bank.result.imported }} added, {{ bank.result.matched }} already entered, {{ bank.result.skipped }} skipped{% endif %}.
+      {% else %}Not synced yet.{% endif %}
+      Syncs automatically about every 6 hours · {{ bank.requests_today }} of 20 requests used today.
+    </p>
+    {% if bank.result and bank.result.messages %}{% for m in bank.result.messages %}<p class="flash flash-error">SimpleFIN: {{ m }}</p>{% endfor %}{% endif %}
+    <div class="filter-row">
+      <form method="post" action="{{ url_for('main.bank_sync') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn">Sync now</button></form>
+      <a class="btn" href="{{ url_for('main.bank_skipped') }}">Skipped &amp; matched items</a>
+    </div>
+
+    <h3 class="small">Accounts</h3>
+    <p class="tiny muted">Credit card: purchases and refunds are added, payments skipped. Checking: money going out is
+      added (except card payments and transfers to your own accounts); paychecks and deposits are skipped.
+      Savings: balance only, for goals.</p>
+    <ul class="settings-list">
+      {% for a in bank_accounts %}
+      <li><details>
+        <summary><span>{{ a.org_name }} {{ a.name }}</span>
+          <span class="tag">{{ bank_kinds[a.kind] }}</span>
+          {% if a.balance_cents is not none %}<span class="tag">{{ a.balance_cents|money }}</span>{% endif %}</summary>
+        <form method="post" action="{{ url_for('main.bank_account', aid=a.id) }}" class="stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label>Type
+            <select name="kind">{% for k, label in bank_kinds.items() %}<option value="{{ k }}" {% if a.kind == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          </label>
+          <label>Savings balance counts toward
+            <select name="goal_id"><option value="">No goal</option>
+              {% for g in balance_goals %}<option value="{{ g.id }}" {% if a.goal_id == g.id %}selected{% endif %}>{{ g.name }}</option>{% endfor %}</select>
+            <span class="hint">Only used when the type is Savings.</span>
+          </label>
+          <p class="tiny muted">Balance {{ a.balance_cents|money if a.balance_cents is not none else 'unknown' }}{% if a.balance_date %} as of {{ a.balance_date|shortdate }}{% endif %}.
+            Card balances show as negative (what you owe).</p>
+          <button class="btn">Save account</button>
+        </form>
+      </details></li>
+      {% else %}<li class="empty small">No accounts yet; tap Sync now.</li>{% endfor %}
+    </ul>
+
+    <form method="post" action="{{ url_for('main.bank_options') }}" class="filter-row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Add bank purchases from <input type="date" name="import_from" value="{{ bank.import_from }}"></label>
+      <button class="btn">Save</button>
+    </form>
+    <details><summary>Disconnect</summary>
+      <form method="post" action="{{ url_for('main.bank_disconnect') }}" data-confirm="Disconnect bank sync?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <p class="small">Stops syncing and deletes the saved access link. Purchases already added stay.
+          Also remove this app under "Apps" on the SimpleFIN site.</p>
+        <button class="btn danger">Disconnect bank sync</button>
+      </form>
+    </details>
+  {% else %}
+    <p class="small">Connect your cards and bank once at SimpleFIN, and purchases are added here automatically.
+      Your bank logins go to SimpleFIN, never to this app; the app stores only a read-only access link,
+      kept outside the database and its backups.</p>
+    <ol class="small">
+      <li>At <strong>beta-bridge.simplefin.org</strong>, sign up and add your banks and cards.</li>
+      <li>Under Apps, create a <strong>new connection</strong> and copy the setup token.</li>
+      <li>Paste it here. It works once.</li>
+    </ol>
+    <form method="post" action="{{ url_for('main.bank_connect') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Setup token <input name="token" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+      <button class="btn primary">Connect</button>
+    </form>
+  {% endif %}
+</section>
+
+<section class="card" id="periods">
+  <h2>Budget periods &amp; limits</h2>
+  <p class="small muted">Each period applies from its start month until the next one starts. Months already
+    in the past keep the limits they had; changing a period that's in effect saves the new limits from
+    {{ current_mk|monthlabel }} on.</p>
+  <ul class="menu">
+    {% for p in periods %}
+    <li><a href="{{ url_for('main.period_edit', pid=p.id) }}">
+      <strong>{{ p.label or p.start_month|monthlabel }}</strong>
+      <span>From {{ p.start_month|monthlabel }}
+        {% if p.is_comparison %} · comparison for past months{% elif p.id == in_effect %} · <em>in effect now</em>{% elif locked[p.id] %} · history{% else %} · upcoming{% endif %}</span></a></li>
+    {% endfor %}
+  </ul>
+  {% if not has_comparison and first_real %}
+  <details><summary>Compare past months with a budget</summary>
+    <form method="post" action="{{ url_for('main.period_compare') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <p class="small muted">See how months before {{ first_real|monthlabel }} would have fit. This only affects how past
+        months are shown; it doesn't change your real budget or set-aside funds.</p>
+      <div class="two">
+        <label>From <input type="month" name="start_month" value="{{ compare_default if compare_default < first_real else '' }}" max="{{ first_real }}" required></label>
+        <label>Compare with
+          <select name="source">{% for p in real_periods|reverse %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}</select>
+        </label>
+      </div>
+      <button class="btn">Add comparison</button>
+    </form>
+  </details>
+  {% endif %}
+  <details><summary>Start a new period</summary>
+    <form method="post" action="{{ url_for('main.period_new') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Starts <input type="month" name="start_month" min="{{ current_mk }}" required></label>
+      <label>Name <input name="label" maxlength="80" placeholder="e.g. Summer 2021"></label>
+      <button class="btn">Create (copies the limits in effect)</button>
+    </form>
+  </details>
+</section>
+
+<section class="card" id="categories">
+  <h2>Categories</h2>
+  <ul class="settings-list">
+    {% for c in categories %}
+    <li class="{% if c.archived %}archived{% endif %}">
+      <details>
+        <summary><span>{{ c.name }}</span><span class="tag">{{ kinds[c.kind] }}</span>{% if c.archived %}<span class="tag">Archived</span>{% endif %}</summary>
+        <form method="post" action="{{ url_for('main.category_update', cid=c.id) }}" class="stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label>Name <input name="name" value="{{ c.name }}" maxlength="60" required></label>
+          <label>Type
+            <select name="kind">{% for k, label in kinds.items() %}<option value="{{ k }}" {% if c.kind == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+            <span class="hint">Changing the type changes how this category counts in every month, including past ones.</span>
+          </label>
+          <label>Order <input name="sort_order" inputmode="numeric" value="{{ c.sort_order }}"></label>
+          {% if c.kind == 'setaside' %}
+          <label>Fund balance before the budget started <input name="opening" inputmode="decimal" value="{{ c.setaside_opening_cents|plain }}"></label>
+          {% endif %}
+          <label class="check"><input type="checkbox" name="archived" {% if c.archived %}checked{% endif %}> Archived (hidden from Quick add)</label>
+          <button class="btn">Save</button>
+        </form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="{{ url_for('main.category_new') }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="two">
+      <label>New category <input name="name" required maxlength="60"></label>
+      <label>Type <select name="kind">{% for k, label in kinds.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
+    </div>
+    <button class="btn">Add category</button>
+  </form>
+</section>
+
+<section class="card" id="paydays">
+  <h2>Paydays</h2>
+  <form method="post" action="{{ url_for('main.paydays_update') }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="two">
+      <label>A payday <input type="date" name="anchor" value="{{ anchor.isoformat() }}" required></label>
+      <label>Every (days) <input name="interval" inputmode="numeric" value="{{ interval }}" required></label>
+    </div>
+    <div class="two">
+      <label>Paychecks a normal month uses <input name="checks" inputmode="numeric" value="{{ checks }}"></label>
+      <label>Normal monthly budget <input name="normal_budget" inputmode="decimal" value="{{ normal_budget|plain }}"></label>
+    </div>
+    <button class="btn">Save schedule</button>
+  </form>
+  <p class="small">Next paydays: {% for p in upcoming_paydays %}{{ p|shortdate }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  <details><summary>Move or skip a payday</summary>
+    <form method="post" action="{{ url_for('main.payday_move') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="two">
+        <label>Scheduled payday <input type="date" name="scheduled" required></label>
+        <label>Actually paid on <input type="date" name="actual"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="skip"> Skipped (no check that day)</label>
+      <button class="btn">Save</button>
+    </form>
+    {% if moved %}
+    <ul class="mini">
+      {% for m in moved %}
+      <li><span>{{ m.scheduled_date|shortdate }}</span><span>{{ ('→ ' ~ (m.actual_date|shortdate)) if m.actual_date else 'skipped' }}</span>
+        <form method="post" action="{{ url_for('main.payday_move_delete', scheduled=m.scheduled_date) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny-btn">Undo</button></form></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </details>
+</section>
+
+<section class="card" id="drinks">
+  <h2>Weekly tracker</h2>
+  <form method="post" action="{{ url_for('main.drinks_update') }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="two">
+      <label>Category
+        <select name="category">{% for c in categories if not c.archived %}<option value="{{ c.id }}" {% if drinks_cat == c.id|string %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+      </label>
+      <label>Weekly target <input name="weekly" inputmode="decimal" value="{{ drinks_weekly|plain }}"></label>
+    </div>
+    <div class="two">
+      <label>Starts <input type="date" name="start" value="{{ drinks_start }}"></label>
+      <label>Weeks start on
+        <select name="week_start"><option value="mon" {% if week_start == 'mon' %}selected{% endif %}>Monday</option>
+          <option value="sun" {% if week_start == 'sun' %}selected{% endif %}>Sunday</option></select>
+      </label>
+    </div>
+    <button class="btn">Save tracker</button>
+  </form>
+</section>
+
+<section class="card" id="trips">
+  <h2>Trips</h2>
+  <p class="small muted">During a trip, Quick add picks the trip's spending category first and imports suggest it
+    (lodging goes to the lodging category; flights aren't auto-assigned).</p>
+  {% for t in trips %}
+  <details><summary>{{ t.name }} · {{ t.start_date|shortdate }} – {{ t.end_date|shortdate }}</summary>
+    {% with trip=t %}{% include "_trip_form.html" %}{% endwith %}
+  </details>
+  {% endfor %}
+  <details><summary>Add a trip</summary>{% with trip=None %}{% include "_trip_form.html" %}{% endwith %}</details>
+</section>
+
+<section class="card" id="appearance">
+  <h2>Appearance</h2>
+  <form method="post" action="{{ url_for('main.theme') }}" class="filter-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <select name="theme" aria-label="Theme">
+      <option value="auto" {% if theme == 'auto' %}selected{% endif %}>Match my device</option>
+      <option value="light" {% if theme == 'light' %}selected{% endif %}>Light</option>
+      <option value="dark" {% if theme == 'dark' %}selected{% endif %}>Dark</option>
+    </select>
+    <button class="btn">Apply</button>
+  </form>
+</section>
+
+<section class="card" id="account">
+  <h2>Account</h2>
+  <p class="small">Signed in as <strong>{{ user.username }}</strong>.</p>
+  <details><summary>Change password</summary>
+    <form method="post" action="{{ url_for('main.password') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="text" name="username" value="{{ user.username }}" autocomplete="username" hidden>
+      <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+      <label>New password (12+ characters) <input type="password" name="new" autocomplete="new-password" minlength="12" required></label>
+      <label>Repeat new password <input type="password" name="confirm" autocomplete="new-password" minlength="12" required></label>
+      <button class="btn">Change password</button>
+    </form>
+  </details>
+  <form method="post" action="{{ url_for('auth.logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn">Sign out</button>
+  </form>
+</section>
+
+<section class="card" id="backups">
+  <h2>Backups</h2>
+  {% if backup_status %}
+    {% if backup_status.ok %}
+      <p>Last backup: <strong>{{ backup_status.at[:16].replace('T', ' ') }}</strong> · {{ backup_status.details.transactions }} transactions · {{ (backup_status.size / 1024)|round(1) }} KB</p>
+    {% else %}
+      <p class="flash flash-error">Last backup FAILED at {{ backup_status.at[:16].replace('T', ' ') }}: {{ backup_status.error }}</p>
+    {% endif %}
+  {% else %}<p class="muted">No backups yet.</p>{% endif %}
+  <p class="small muted">An automatic backup runs every day at 3:15 AM. {{ backup_count }} kept (30 daily + 12 monthly).
+    Restore steps are in the README.</p>
+  <div class="filter-row">
+    <form method="post" action="{{ url_for('main.backup_now') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn">Back up now</button>
+    </form>
+    {% if backup_count %}<a class="btn" href="{{ url_for('main.backup_download') }}">Download latest</a>{% endif %}
+  </div>
+</section>
+{% endblock %}

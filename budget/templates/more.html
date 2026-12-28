@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}More{% endblock %}
+{% block content %}
+<h1>More</h1>
+<ul class="menu">
+  <li><a href="{{ url_for('main.import_upload') }}"><strong>Import</strong><span>Upload card CSVs</span></a></li>
+  <li><a href="{{ url_for('main.subscriptions') }}"><strong>Subscriptions</strong><span>Recurring charges, what they cost per month, what's coming up</span></a></li>
+  <li><a href="{{ url_for('main.summary_preview') }}"><strong>Today's summary</strong><span>What the morning notification says</span></a></li>
+  <li><a href="{{ url_for('main.review') }}"><strong>Review</strong><span>Month-by-month budget vs. actual, CSV export</span></a></li>
+  <li><a href="{{ url_for('main.goals') }}"><strong>Goals</strong><span>Emergency fund and other goals</span></a></li>
+  <li><a href="{{ url_for('main.settings') }}"><strong>Settings</strong><span>Categories, limits, paydays, backups</span></a></li>
+</ul>
+<form method="post" action="{{ url_for('auth.logout') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn">Sign out</button>
+</form>
+{% endblock %}

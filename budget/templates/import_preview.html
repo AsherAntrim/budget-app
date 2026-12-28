@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Import preview{% endblock %}
+{% block content %}
+<h1>Preview: {{ batch.filename }}</h1>
+<div class="cards compact">
+  <div class="card"><div class="card-label">New</div><div class="big">{{ counts.new }}</div><p class="small">{{ total_new|money }} selected</p></div>
+  <div class="card {% if counts.likely %}status-close{% endif %}"><div class="card-label">Likely duplicates</div><div class="big">{{ counts.likely }}</div><p class="small">Unchecked</p></div>
+  <div class="card"><div class="card-label">Already imported</div><div class="big">{{ counts.imported }}</div><p class="small">Unchecked</p></div>
+  <div class="card"><div class="card-label">Card payments</div><div class="big">{{ counts.payment }}</div><p class="small">Skipped</p></div>
+  {% if counts.error %}<div class="card status-over"><div class="card-label">Unreadable rows</div><div class="big">{{ counts.error }}</div></div>{% endif %}
+</div>
+
+<form method="post" action="{{ url_for('main.import_flip', bid=batch.id) }}" class="inline-note">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <span class="small">Purchases should show as positive amounts and refunds as negative. If they look backwards:</span>
+  <button class="btn small-btn">Flip signs</button>
+</form>
+
+<form method="post" action="{{ url_for('main.import_confirm', bid=batch.id) }}" id="import-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="filter-row">
+    <button type="button" class="btn small-btn" data-check="new">Select all new</button>
+    <button type="button" class="btn small-btn" data-check="none">Select none</button>
+  </div>
+  <ul class="import-list">
+    {% for r in rows %}
+    {% set on = include(r) %}
+    <li class="imp kind-{{ r.kind }} {% if r.dup_status %}dup-{{ r.dup_status }}{% endif %}">
+      <label class="imp-check">
+        <input type="checkbox" name="include" value="{{ r.row_no }}" {% if on %}checked{% endif %}
+               {% if r.kind == 'error' %}disabled{% endif %} data-new="{{ 1 if on else 0 }}">
+      </label>
+      <div class="imp-body">
+        <div class="tx-main">
+          <span class="tx-place">{{ r.merchant or r.description }}</span>
+          <span class="tx-amt {% if r.amount_cents and r.amount_cents < 0 %}refund{% endif %}">{{ r.amount_cents|money if r.amount_cents is not none else '—' }}</span>
+        </div>
+        <div class="tx-sub"><span>{{ r.date|shortdate if r.date else '' }} · {{ r.description }}</span></div>
+        {% if r.kind == 'error' %}
+          <p class="flag flag-over">Can't read row {{ r.row_no }}: {{ r.error }}</p>
+        {% elif r.kind == 'payment' %}
+          <p class="flag">Card payment · skipped so purchases aren't counted twice</p>
+        {% else %}
+          {% if r.dup_status == 'imported' %}<p class="flag flag-close">Already imported on {{ r.dup_date|shortdate }}</p>
+          {% elif r.dup_status == 'likely' %}<p class="flag flag-close">Likely duplicate of {{ r.dup_amount|money }}{% if r.dup_place %} at {{ r.dup_place }}{% endif %} on {{ r.dup_date|shortdate }}{% if r.dup_source == 'manual' %} (added by hand){% endif %}</p>
+          {% elif r.dup_status == 'in_file' %}<p class="flag">Same date, amount and place as another row in this file. Keep it if you really bought it twice.</p>{% endif %}
+          {% if r.kind == 'refund' %}<p class="flag">Refund or credit · lowers the category's total</p>{% endif %}
+        {% endif %}
+        {% if r.kind != 'error' %}
+        <label class="imp-cat">
+          <span class="sr">Category</span>
+          <select name="cat_{{ r.row_no }}">
+            {% for c in categories %}<option value="{{ c.id }}" {% if r.suggested_category_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+          </select>
+          {% if r.suggestion_source == 'learned' %}<span class="tag tag-ok">Learned</span>
+          {% elif r.suggestion_source == 'trip' %}<span class="tag">Trip</span>
+          {% elif r.suggestion_source == 'default' %}<span class="tag tag-warn">Check</span>{% endif %}
+        </label>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="sticky-actions">
+    <button class="btn primary big">Save checked rows</button>
+  </div>
+</form>
+<form method="post" action="{{ url_for('main.import_discard', bid=batch.id) }}" class="danger-zone">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn">Discard this import</button>
+</form>
+{% endblock %}

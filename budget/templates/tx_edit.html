@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Edit transaction{% endblock %}
+{% block content %}
+<h1>Edit transaction</h1>
+{% for e in errors %}<div class="flash flash-error" role="alert">{{ e }}</div>{% endfor %}
+{% set f = form or {} %}
+<form method="post" class="stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <label>Amount
+    <input name="amount" inputmode="decimal" required value="{{ f.get('amount') or tx.amount_cents|plain }}">
+    <span class="hint">Use a minus sign for a refund.</span>
+  </label>
+  <label>Category
+    <select name="category" required>
+      {% set chosen = (f.get('category') or tx.category_id)|string %}
+      {% for c in categories %}<option value="{{ c.id }}" {% if chosen == c.id|string %}selected{% endif %}>{{ c.name }}{% if c.archived %} (archived){% endif %}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Date <input type="date" name="date" required value="{{ f.get('date') or tx.date }}"></label>
+  <label>Place <input name="place" maxlength="80" value="{{ f.get('place', tx.place) }}"></label>
+  <label>Note <input name="note" maxlength="500" value="{{ f.get('note', tx.note) }}"></label>
+  <fieldset class="box">
+    <legend>Reimbursable</legend>
+    <label class="check"><input type="checkbox" name="reimbursable" {% if (f and f.get('reimbursable')) or (not f and tx.reimbursable) %}checked{% endif %}> Someone owes me for this (leave it out of my spending)</label>
+    <label class="check"><input type="checkbox" name="repaid" {% if (f and f.get('repaid')) or (not f and tx.reimbursed_on) %}checked{% endif %}> I've been repaid</label>
+    <label>Repaid on <input type="date" name="repaid_on" value="{{ f.get('repaid_on') or tx.reimbursed_on or today.isoformat() }}"></label>
+  </fieldset>
+  {% if tx.raw_description %}<p class="small muted">Card description: {{ tx.raw_description }}</p>{% endif %}
+  <button class="btn primary big">Save</button>
+</form>
+{% if not tx.reimbursable and tx.amount_cents > 1 %}
+<details class="card"><summary>Split it: someone owes me part of this</summary>
+  <form method="post" action="{{ url_for('main.tx_split', tid=tx.id) }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="two">
+      <label>Who <input name="who" maxlength="40" placeholder="Sam" required></label>
+      <label>They owe <input name="owed" inputmode="decimal" placeholder="{{ (tx.amount_cents // 2)|plain }}" required></label>
+    </div>
+    <p class="tiny muted">Your share stays in {{ tx.category_name }}; their share becomes reimbursable and shows under
+      "Waiting to be repaid" until you mark it repaid. Half of this is {{ (tx.amount_cents // 2)|money }}.</p>
+    <button class="btn">Split</button>
+  </form>
+</details>
+{% endif %}
+<form method="post" action="{{ url_for('main.tx_delete', tid=tx.id) }}" class="danger-zone" data-confirm="Delete this transaction?">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="btn danger">Delete transaction</button>
+</form>
+{% endblock %}

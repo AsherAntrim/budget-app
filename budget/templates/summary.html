@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Today's summary{% endblock %}
+{% block content %}
+<h1>Today's summary</h1>
+<p class="small muted">This is what the morning notification says right now{% if priority %} (sent as high priority because something needs attention){% endif %}.</p>
+<div class="card summary-card">
+  <div class="card-label">{{ title }}</div>
+  {# The message is built server-side with all names and descriptions escaped. #}
+  <div class="summary-body">{{ msg.replace('\n', '<br>')|safe }}</div>
+</div>
+<p class="small"><a href="{{ url_for('main.settings') }}#notify">Notification settings</a></p>
+{% endblock %}

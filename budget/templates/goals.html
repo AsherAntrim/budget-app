@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Goals{% endblock %}
+{% block content %}
+<h1>Goals</h1>
+{% for gi in overview %}
+{% set g = gi.goal %}
+<section class="card goal-card {% if gi.met %}met{% endif %}" id="goal-{{ g.id }}">
+  <div class="row"><h2>{{ g.name }}</h2>{% if gi.met %}<span class="pill pill-ok">Reached</span>{% endif %}</div>
+  {% if g.note %}<p class="small muted">{{ g.note }}</p>{% endif %}
+  {% if g.kind == 'balance' %}
+    <div class="big">{{ gi.current|money }} <span class="of">of {{ gi.target|money0 }}</span></div>
+    <progress max="100" value="{{ gi.pct }}"></progress>
+    <p class="small">{{ gi.pct }}% · {{ gi.remaining|money }} to go{% if gi.auto %} · from {{ gi.auto.accounts|length }} savings account{{ '' if gi.auto.accounts|length == 1 else 's' }}{% if gi.auto.as_of %} as of {{ gi.auto.as_of|shortdate }}{% endif %}{% elif gi.latest %} · as of {{ gi.latest.date|shortdate }}{% endif %}</p>
+  {% else %}
+    <div class="big">{{ gi.current|money }} <span class="of">cash left · goal {{ gi.target|money0 }}</span></div>
+    {% if gi.auto %}
+      <p class="small">{{ gi.cash|money }} in checking − {{ gi.owed|money }} owed on cards, from your bank{% if gi.auto.as_of %} as of {{ gi.auto.as_of|shortdate }}{% endif %}.
+        {% if gi.met %}You're above the goal.{% else %}{{ gi.remaining|money }} short.{% endif %}</p>
+    {% elif gi.latest %}
+      <p class="small">{{ gi.cash|money }} cash − {{ gi.owed|money }} owed on cards, as of {{ gi.latest.date|shortdate }}.
+        {% if gi.met %}You're above the goal.{% else %}{{ gi.remaining|money }} short.{% endif %}</p>
+    {% else %}<p class="small">Enter your cash and total card balances to check this goal.</p>{% endif %}
+    {% if g.show_until %}<p class="tiny muted">Shown on the dashboard until {{ g.show_until|shortdate }}.</p>{% endif %}
+  {% endif %}
+
+  {% if gi.auto %}<p class="tiny muted">Updated automatically from bank sync. To enter it by hand instead, turn off
+    "Use bank balances" under Edit goal.</p>{% else %}
+  <form method="post" action="{{ url_for('main.goal_entry', gid=g.id) }}" class="stack entry-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="two">
+      {% if g.kind == 'balance' %}
+        <label>Savings balance <input name="balance" inputmode="decimal" required placeholder="0.00"></label>
+      {% else %}
+        <label>Cash on hand <input name="balance" inputmode="decimal" required placeholder="0.00"></label>
+        <label>Owed on all cards <input name="owed" inputmode="decimal" placeholder="0.00"></label>
+      {% endif %}
+      <label>As of <input type="date" name="date" value="{{ today.isoformat() }}"></label>
+    </div>
+    <button class="btn primary">Update</button>
+  </form>
+  {% endif %}
+
+  {% if history[g.id] %}
+  <details><summary>History</summary>
+    <ul class="mini">
+      {% for e in history[g.id] %}
+      <li><span>{{ e.date|shortdate }}</span>
+        <span>{{ e.balance_cents|money }}{% if g.kind == 'cash_after_cards' %} − {{ e.cards_owed_cents|money }}{% endif %}</span>
+        <form method="post" action="{{ url_for('main.goal_entry_delete', eid=e.id) }}" data-confirm="Delete this entry?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny-btn">Delete</button></form></li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+  <details><summary>Edit goal</summary>
+    <form method="post" action="{{ url_for('main.goal_update', gid=g.id) }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Name <input name="name" value="{{ g.name }}" maxlength="60"></label>
+      <label>Target <input name="target" inputmode="decimal" value="{{ g.target_cents|plain }}"></label>
+      <label>Show on the dashboard until <input type="date" name="show_until" value="{{ g.show_until or '' }}"></label>
+      <label class="check"><input type="checkbox" name="auto" {% if g.auto_from_accounts %}checked{% endif %}> Use bank balances when bank sync is connected</label>
+      <label class="check"><input type="checkbox" name="archived"> Archive this goal</label>
+      <button class="btn">Save goal</button>
+    </form>
+  </details>
+</section>
+{% endfor %}
+
+<section class="card">
+  <h2>Add a goal</h2>
+  <form method="post" action="{{ url_for('main.goal_new') }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Name <input name="name" required maxlength="60" placeholder="House fund"></label>
+    <label>Target <input name="target" inputmode="decimal" required placeholder="20000"></label>
+    <label>Type
+      <select name="kind">
+        <option value="balance">Balance toward a target (e.g. house fund)</option>
+        <option value="cash_after_cards">Cash left after paying all cards</option>
+      </select>
+    </label>
+    <button class="btn primary">Add goal</button>
+  </form>
+</section>
+{% if archived %}<p class="small muted">Archived: {{ archived|map(attribute='name')|join(', ') }}</p>{% endif %}
+{% endblock %}

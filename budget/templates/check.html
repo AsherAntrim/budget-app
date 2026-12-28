@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Check purchases{% endblock %}
+{% block content %}
+<h1>Check purchases</h1>
+{% if rows %}
+<p class="small muted">These came in automatically from your bank, but the app wasn't sure of the category.
+  Fix any that are wrong and tap Save. Each merchant is remembered, so this list gets shorter over time.</p>
+<form method="post" class="stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <ul class="import-list">
+    {% for r in rows %}
+    <li class="imp">
+      <input type="hidden" name="tx" value="{{ r.id }}">
+      <div class="imp-body">
+        <div class="tx-main"><span class="tx-place">{{ r.place or r.raw_description }}</span>
+          <span class="tx-amt {% if r.amount_cents < 0 %}refund{% endif %}">{{ r.amount_cents|money }}</span></div>
+        <div class="tx-sub"><span>{{ r.date|shortdate }}{% if r.org_name or r.account_name %} · {{ r.org_name }} {{ r.account_name }}{% endif %}</span></div>
+        {% if r.raw_description and r.raw_description != r.place %}<div class="tx-note muted">{{ r.raw_description }}</div>{% endif %}
+        <label class="imp-cat"><span class="sr">Category</span>
+          <select name="cat_{{ r.id }}">
+            {% for c in categories %}<option value="{{ c.id }}" {% if c.id == r.category_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+          </select>
+          <a class="small" href="{{ url_for('main.tx_edit', tid=r.id, next=url_for('main.check')) }}">Edit</a>
+        </label>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="sticky-actions"><button class="btn primary big">Save all</button></div>
+</form>
+{% else %}
+<div class="card"><p>Nothing to check. Everything from your bank has a category.</p>
+  <p><a class="btn" href="{{ url_for('main.dashboard') }}">Back to the dashboard</a></p></div>
+{% endif %}
+{% endblock %}

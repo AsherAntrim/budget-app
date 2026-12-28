@@ -1,0 +1,29 @@
+# HTTPS front end for the budget app. LAN/VPN only.
+{
+	admin off
+	# Only serve the HTTPS port; don't open :80 for redirects.
+	auto_https disable_redirects
+	skip_install_trust
+	# Browsers send no hostname (SNI) when you browse to an IP address; use this certificate then.
+	default_sni {$BUDGET_DEFAULT_SNI}
+}
+
+{$BUDGET_SITE_ADDRESSES} {
+	# Certificates come from Caddy's own private CA (see README: "Trust the certificate").
+	tls internal
+
+	# Defense in depth: only answer clients on the LAN or Tailscale...
+	@outside not remote_ip {$BUDGET_ALLOWED_NETS}
+	respond @outside "Not available from this network." 403
+
+	# ...and refuse anything relayed by a Cloudflare tunnel, even if one is pointed here by mistake.
+	@tunnel header Cf-Connecting-Ip *
+	respond @tunnel "Not available." 403
+
+	request_body {
+		max_size 6MB
+	}
+	encode zstd gzip
+	header -Server
+	reverse_proxy app:8000
+}

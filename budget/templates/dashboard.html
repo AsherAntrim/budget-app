@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}{{ s.label }}{% endblock %}
+{% block content %}
+<section class="month-head">
+  <a class="icon-btn" href="{{ url_for('main.dashboard', m=prev_mk) }}" aria-label="Previous month">‹</a>
+  <div>
+    <h1>{{ s.label }}</h1>
+    <p class="muted small">{{ s.period.label if s.period else "No budget set for this month" }}</p>
+  </div>
+  <a class="icon-btn" href="{{ url_for('main.dashboard', m=next_mk) }}" aria-label="Next month">›</a>
+</section>
+{% if s.comparison %}
+  <p class="note">Before your budget started: these months are <strong>compared with your standard budget</strong> to show how
+    your past spending would have fit. Set-asides show the bill against the monthly amount.</p>
+{% endif %}
+{% if before_start and not request.args.get('m') %}
+  <p class="note">Your budget starts in December 2020, so you're seeing December.</p>
+{% endif %}
+{% if trip %}
+  <p class="note trip">You're on the {{ trip.name }} trip ({{ trip.start_date|shortdate }} – {{ trip.end_date|shortdate }}). Quick add picks Vacation spending first.</p>
+{% endif %}
+
+{% if review_count %}
+  <a class="note review-note" href="{{ url_for('main.check') }}"><strong>{{ review_count }} new purchase{{ '' if review_count == 1 else 's' }} to check</strong> ·
+    added from your bank; confirm the categories ›</a>
+{% endif %}
+{% if bank.connected and bank.last_error %}
+  <a class="flash flash-error" href="{{ url_for('main.settings') }}#bank">Bank sync problem: {{ bank.last_error }}</a>
+{% endif %}
+
+<div class="cards">
+  {% set t = s.total %}
+  <div class="card total status-{{ t.status }}">
+    <div class="card-label">Spending</div>
+    <div class="big">{{ t.spent|money0 }} <span class="of">of {{ t.budget|money0 }}</span></div>
+    <progress max="100" value="{{ [t.pct, 100]|min }}" aria-label="Spent {{ t.pct }}%"></progress>
+    <div class="row">
+      <span>{% if t.left >= 0 %}{{ t.left|money }} left{% else %}{{ (-t.left)|money }} over{% endif %}</span>
+      <span class="pill pill-{{ t.status }}">{{ labels[t.status] }}</span>
+    </div>
+    <p class="tiny muted">Includes monthly set-asides. Reimbursable purchases, savings and investing aren't counted.
+      {% if bank.connected and bank.last_success %}Bank synced {{ bank.last_success[5:16].replace('T', ' ') }}.{% endif %}</p>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Next payday</div>
+    {% if next_payday %}
+      <div class="big">{% if days_to_payday == 0 %}Today{% elif days_to_payday == 1 %}Tomorrow{% else %}{{ days_to_payday }} days{% endif %}</div>
+      <p class="muted">{{ next_payday|shortdate }}</p>
+    {% else %}
+      <p class="muted">No payday scheduled.</p>
+    {% endif %}
+    <p class="small">Paydays in {{ s.label.split(' ')[0] }}: {% for p in paydays %}{{ p.day }}{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}</p>
+    {% if paydays|length >= 3 %}<p class="badge-extra">3 paydays this month · your budget uses {{ checks }}</p>{% endif %}
+  </div>
+
+  {% if drinks %}
+  <div class="card {% if drinks.active %}status-{{ drinks.status }}{% endif %}">
+    <div class="card-label">{{ drinks.category }} · this week</div>
+    {% if drinks.active %}
+      <div class="big">{{ drinks.spent|money }} <span class="of">of {{ drinks.weekly|money0 }}</span></div>
+      <progress max="100" value="{{ [drinks.pct, 100]|min }}"></progress>
+      <div class="row">
+        <span class="small">{{ drinks.week_start|shortdate }} – {{ drinks.week_end|shortdate }}</span>
+        <span class="pill pill-{{ drinks.status }}">{{ labels[drinks.status] }}</span>
+      </div>
+    {% else %}
+      <p>The {{ drinks.weekly|money0 }} weekly tracker starts {{ drinks.starts|shortdate }}, {{ drinks.starts.year }}.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% for gi in goals %}
+  <a class="card goal {% if gi.met %}met{% endif %}" href="{{ url_for('main.goals') }}#goal-{{ gi.goal.id }}">
+    <div class="card-label">{{ gi.goal.name }}</div>
+    {% if gi.goal.kind == 'balance' %}
+      <div class="big">{{ gi.current|money0 }} <span class="of">of {{ gi.target|money0 }}</span></div>
+      <progress max="100" value="{{ gi.pct }}"></progress>
+      <p class="small">{% if gi.met %}Goal reached{% elif gi.latest or gi.auto %}{{ gi.remaining|money0 }} to go{% else %}Enter your savings balance{% endif %}{% if gi.auto %} · from your bank{% endif %}</p>
+    {% else %}
+      {% if gi.latest or gi.auto %}
+        <div class="big">{{ gi.current|money0 }} <span class="of">left · goal {{ gi.target|money0 }}</span></div>
+        <p class="small">{{ gi.cash|money0 }} cash − {{ gi.owed|money0 }} on cards · {% if gi.met %}On track{% else %}{{ gi.remaining|money0 }} short{% endif %}</p>
+      {% else %}
+        <p class="small">Goal: at least {{ gi.target|money0 }} cash left after move-in, with cards paid. Enter your cash and card balances.</p>
+      {% endif %}
+    {% endif %}
+  </a>
+  {% endfor %}
+
+  {% if owed_rows %}
+  <div class="card">
+    <div class="card-label">Waiting to be repaid</div>
+    <div class="big">{{ owed_total|money }}</div>
+    <ul class="mini">
+      {% for r in owed_rows[:4] %}
+        <li>
+          <span>{{ r.place or r.category_name }} · {{ r.date|shortdate }}</span>
+          <span>{{ r.amount_cents|money }}</span>
+          <form method="post" action="{{ url_for('main.tx_repaid', tid=r.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ url_for('main.dashboard') }}">
+            <button class="btn tiny-btn">Repaid</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+    {% if owed_rows|length > 4 %}<a class="small" href="{{ url_for('main.transactions', flag='owed') }}">See all {{ owed_rows|length }}</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<h2>Categories</h2>
+{% if not s.spending %}<p class="muted">No spending categories have a limit this month.</p>{% endif %}
+<ul class="cat-list">
+  {% for r in s.spending %}
+  <li class="cat status-{{ r.status }}">
+    <a href="{{ url_for('main.transactions', category=r.id, month=mk) }}">
+      <div class="cat-top"><span class="name">{{ r.name }}</span><span class="pill pill-{{ r.status }}">{{ labels[r.status] }}</span></div>
+      <progress max="100" value="{{ [r.pct, 100]|min }}"></progress>
+      <div class="cat-nums">
+        <span>{{ r.spent|money }} <span class="muted">of {{ r.limit|money0 }}</span></span>
+        <span>{% if r.left >= 0 %}{{ r.left|money }} left{% else %}{{ (-r.left)|money }} over{% endif %}</span>
+      </div>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+
+{% if s.setasides %}
+<h2>Monthly set-asides</h2>
+<p class="muted small">The set-aside counts toward spending each month. Paying the bill draws from the fund, so it isn't counted twice.</p>
+<ul class="cat-list">
+  {% for r in s.setasides %}
+  <li class="cat status-{{ r.status }}">
+    <a href="{{ url_for('main.transactions', category=r.id) }}">
+      <div class="cat-top"><span class="name">{{ r.name }}</span><span class="pill pill-{{ r.status }}">{{ labels[r.status] }}</span></div>
+      <div class="cat-nums">
+        <span>Set aside {{ r.limit|money }} <span class="muted">· bills {{ r.spent|money }}</span></span>
+        <span>{% if r.fund is none %}{{ r.spent|money }} paid{% else %}Fund {{ r.fund|money }}{% endif %}</span>
+      </div>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if s.saving %}
+<h2>Saving &amp; investing</h2>
+<p class="muted small">Tracked separately; not part of spending.</p>
+<ul class="cat-list">
+  {% for r in s.saving %}
+  <li class="cat {% if r.done %}status-ok{% endif %}">
+    <a href="{{ url_for('main.transactions', category=r.id, month=mk) }}">
+      <div class="cat-top"><span class="name">{{ r.name }}</span><span class="pill {% if r.done %}pill-ok{% endif %}">{% if r.done %}Done{% else %}To do{% endif %}</span></div>
+      <progress max="100" value="{{ [r.pct, 100]|min }}"></progress>
+      <div class="cat-nums"><span>{{ r.spent|money }} <span class="muted">of {{ r.limit|money0 }}</span></span>
+        <span>{% if r.left > 0 %}{{ r.left|money }} to go{% else %}On target{% endif %}</span></div>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

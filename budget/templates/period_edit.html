@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Limits{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('main.settings') }}#periods">‹ Settings</a></p>
+<h1>{{ period.label or period.start_month|monthlabel }}</h1>
+<p class="muted">From {{ period.start_month|monthlabel }}{% if next_period %} until {{ next_period.start_month|monthlabel }} starts{% else %} onward{% endif %}.</p>
+{% if period.is_comparison %}
+  <p class="note">This is a comparison for months before your budget started. It can't be edited; delete it and add a
+    new one from Settings to change it.</p>
+  <form method="post" action="{{ url_for('main.period_delete', pid=period.id) }}" data-confirm="Remove this comparison?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger">Delete comparison</button>
+  </form>
+{% elif locked %}
+  <p class="note">This period started before {{ current_mk|monthlabel }}. Past months keep these limits;
+    saving changes creates new limits starting {{ current_mk|monthlabel }}.</p>
+{% endif %}
+<p class="small">Spending + set-asides: <strong>{{ totals.spend|money }}</strong> · Savings + investing: <strong>{{ totals.save|money }}</strong> ·
+  Total <strong>{{ (totals.spend + totals.save)|money }}</strong>{% if normal_budget %} (normal budget {{ normal_budget|money }}){% endif %}</p>
+
+{% if not period.is_comparison %}
+<form method="post" class="stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if not locked %}<label>Name <input name="label" value="{{ period.label }}" maxlength="80"></label>{% endif %}
+  {% for kind, label in kinds.items() %}
+    {% set group = categories|selectattr('kind', 'equalto', kind)|list %}
+    {% if group %}
+    <fieldset class="box">
+      <legend>{{ label }}</legend>
+      {% for c in group %}
+        {% if not c.archived or limits.get(c.id) %}
+        <label class="limit-row"><span>{{ c.name }}{% if c.archived %} (archived){% endif %}</span>
+          <input name="limit_{{ c.id }}" inputmode="decimal" value="{{ (limits.get(c.id, 0))|plain }}" aria-label="{{ c.name }} limit"></label>
+        {% endif %}
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+  {% endfor %}
+  <button class="btn primary big">{% if locked %}Save from {{ current_mk|monthlabel }} on{% else %}Save limits{% endif %}</button>
+</form>
+{% else %}
+<ul class="mini">{% for c in categories if limits.get(c.id) %}<li><span>{{ c.name }}</span><span>{{ limits[c.id]|money }}</span></li>{% endfor %}</ul>
+{% endif %}
+{% if not locked and period.start_month > current_mk %}
+<form method="post" action="{{ url_for('main.period_delete', pid=period.id) }}" class="danger-zone" data-confirm="Delete this upcoming period?">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger">Delete this period</button>
+</form>
+{% endif %}
+{% endblock %}

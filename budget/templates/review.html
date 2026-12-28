@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Review{% endblock %}
+{% block content %}
+<h1>Review</h1>
+<form method="get" class="filters">
+  <div class="filter-row">
+    <label>From <input type="month" name="from" value="{{ start }}"></label>
+    <label>To <input type="month" name="to" value="{{ end }}"></label>
+    <button class="btn primary">Show</button>
+  </div>
+</form>
+<p class="small">
+  <a href="{{ url_for('main.export_review', **{'from': start, 'to': end}) }}">Export this review (CSV)</a> ·
+  <a href="{{ url_for('main.export_transactions', **{'from': tx_from, 'to': tx_to}) }}">Export transactions (CSV)</a>
+</p>
+
+{% for m in months %}
+{% set s = m.summary %}
+<section class="card review-month {% if m.extra_payday %}extra{% endif %}">
+  <div class="row">
+    <h2><a href="{{ url_for('main.dashboard', m=s.month) }}">{{ s.label }}</a></h2>
+    <span class="pill pill-{{ s.total.status }}">{{ labels[s.total.status] }}</span>
+  </div>
+  {% if s.comparison %}<p class="tiny"><span class="tag">Comparison</span> Before your budget: measured against {{ s.period.label.split('compared with ')[-1] }}.</p>{% endif %}
+  <p class="small">
+    {{ s.total.spent|money }} spent of {{ s.total.budget|money }} ·
+    {% if s.total.left >= 0 %}{{ s.total.left|money }} under{% else %}{{ (-s.total.left)|money }} over{% endif %}
+    {% if s.saving_total.planned or s.saving_total.moved %} · saved/invested {{ s.saving_total.moved|money }} of {{ s.saving_total.planned|money }}{% endif %}
+  </p>
+  <p class="small">Paydays: {% for p in m.paydays %}{{ p|shortdate }}{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}
+    {% if m.extra_payday %}<span class="badge-extra">3 paydays · budget uses {{ checks }}</span>{% endif %}</p>
+  <div class="table-wrap">
+  <table class="review-table">
+    <thead><tr><th>Category</th><th>Budget</th><th>Actual</th><th>Left</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for r in s.spending %}
+      <tr class="status-{{ r.status }}"><td>{{ r.name }}</td><td>{{ r.limit|money0 }}</td><td>{{ r.spent|money }}</td><td>{{ r.left|money }}</td><td><span class="pill pill-{{ r.status }}">{{ labels[r.status] }}</span></td></tr>
+      {% endfor %}
+      {% for r in s.setasides %}
+      <tr class="status-{{ r.status }}"><td>{{ r.name }}<br><span class="tiny muted">bills {{ r.spent|money }}</span></td><td>{{ r.limit|money0 }}</td><td>{{ r.limit|money }}</td><td>{% if r.fund is none %}—{% else %}Fund {{ r.fund|money }}{% endif %}</td><td><span class="pill pill-{{ r.status }}">{{ labels[r.status] }}</span></td></tr>
+      {% endfor %}
+      {% for r in s.saving %}
+      <tr><td>{{ r.name }}</td><td>{{ r.limit|money0 }}</td><td>{{ r.spent|money }}</td><td>{{ r.left|money }}</td><td>{% if r.done %}Done{% else %}—{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% else %}
+<p class="muted">No months in this range.</p>
+{% endfor %}
+
+<section class="card">
+  <h2>Upcoming paydays</h2>
+  <ul class="mini">
+    {% for u in upcoming %}
+    <li class="{% if u.extra %}extra{% endif %}"><span>{{ u.month|monthlabel }}</span>
+      <span>{% for p in u.paydays %}{{ p.day }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+      <span>{% if u.extra %}<span class="badge-extra">3 paydays</span>{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Import{% endblock %}
+{% block content %}
+<h1>Import card CSV</h1>
+<form method="post" enctype="multipart/form-data" class="stack card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>CSV file from your card's website
+    <input type="file" name="file" accept=".csv,text/csv" required>
+  </label>
+  <button class="btn primary big">Upload and preview</button>
+  <p class="small muted">Nothing is saved until you confirm the preview. Only the date, description, amount and
+    type columns are read; card numbers, account numbers and names are ignored and never stored.
+    Card payments are skipped so purchases aren't counted twice.</p>
+</form>
+
+{% if batches %}
+<h2>Recent imports</h2>
+<ul class="tx-list">
+  {% for b in batches %}
+  <li>
+    <a href="{{ url_for('main.import_preview', bid=b.id) if b.status == 'preview' else url_for('main.transactions', batch=b.id) }}">
+      <div class="tx-main"><span class="tx-place">{{ b.filename }}</span>
+        <span>{% if b.status == 'preview' %}<span class="tag tag-warn">Not saved</span>{% else %}{{ b.imported_count }} added{% endif %}</span></div>
+      <div class="tx-sub"><span>{{ b.created_at[:10]|shortdate }}</span></div>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

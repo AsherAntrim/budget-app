@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+data/
+backups/
+caddy-data/
+caddy-config/
+.env
+*.sqlite3*
+*.crt
